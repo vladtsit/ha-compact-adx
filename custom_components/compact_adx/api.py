@@ -73,7 +73,7 @@ class CompactAdxClient:
             {"db": self.database, "csl": command},
             token,
         )
-        self._raise_kusto_response(response)
+        self._raise_kusto_response(response, require_ingestion_result=True)
 
     def build_ingest_command(self, records: list[dict[str, Any]]) -> str:
         """Build one multijson management command for a batch."""
@@ -112,6 +112,8 @@ class CompactAdxClient:
         except (ClientError, TimeoutError) as err:
             raise CompactAdxAuthError("AAD token request failed") from err
 
+        if not isinstance(body, dict):
+            raise CompactAdxAuthError("AAD response was not a JSON object")
         token = body.get("access_token")
         if not isinstance(token, str) or not token:
             raise CompactAdxAuthError("AAD response omitted access token")
@@ -142,7 +144,9 @@ class CompactAdxClient:
             raise CompactAdxIngestError("Kusto request failed") from err
 
     @staticmethod
-    def _raise_kusto_response(response: Mapping[str, Any]) -> None:
+    def _raise_kusto_response(
+        response: Mapping[str, Any], require_ingestion_result: bool = False
+    ) -> None:
         exceptions = response.get("Exceptions")
         if exceptions:
             joined = "; ".join(str(item) for item in exceptions)
@@ -150,6 +154,33 @@ class CompactAdxClient:
         message = str(response.get("Message") or "")
         if "BadRequest_DataCapacityLimitReached" in message:
             raise CompactAdxIngestError(message)
+        acknowledged = False
+        for table in response.get("Tables", ()):
+            if not isinstance(table, dict):
+                continue
+            columns = table.get("Columns") or ()
+            names = [
+                str(column.get("ColumnName"))
+                for column in columns
+                if isinstance(column, dict)
+            ]
+            rows = table.get("Rows") or ()
+            if "StatusCode" in names:
+                for row in rows:
+                    status = dict(zip(names, row, strict=False))
+                    status_code = status.get("StatusCode")
+                    if status_code not in (None, "", 0, "0"):
+                        description = (
+                            status.get("StatusDescription") or "Kusto error"
+                        )
+                        raise CompactAdxIngestError(str(description))
+                    acknowledged = True
+            elif "ExtentId" in names and rows:
+                acknowledged = True
+        if require_ingestion_result and not acknowledged:
+            raise CompactAdxIngestError(
+                "Kusto response omitted an ingestion acknowledgment"
+            )
 
     def _quoted_table(self) -> str:
         return f"['{self._escape_single(self.table)}']"

@@ -90,6 +90,7 @@ class CompactAdxDiagnosticSensor(SensorEntity):
         self.runtime = runtime
         self.entity_description = description
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
+        self._attr_suggested_object_id = f"compact_adx_{description.key}"
         self._snapshot: dict[str, Any] = {}
         self._remove_listener: Callable[[], None] | None = None
 

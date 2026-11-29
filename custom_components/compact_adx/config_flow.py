@@ -229,7 +229,7 @@ class CompactAdxConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry):
         """Create the options flow."""
-        return CompactAdxOptionsFlow(config_entry)
+        return CompactAdxOptionsFlow()
 
     def _client_from_data(
         self, data: Mapping[str, Any]
@@ -248,9 +248,6 @@ class CompactAdxConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class CompactAdxOptionsFlow(OptionsFlow):
     """Configure compaction and queue behavior."""
-
-    def __init__(self, config_entry) -> None:
-        self.config_entry = config_entry
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

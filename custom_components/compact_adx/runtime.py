@@ -8,6 +8,10 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
+from homeassistant.components.persistent_notification import (
+    async_create,
+    async_dismiss,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
@@ -57,6 +61,7 @@ class CompactAdxRuntime:
         self._last_success: datetime | None = None
         self._last_error: str | None = None
         self._reauth_started = False
+        self._notification_id = f"{DOMAIN}_{entry.entry_id}_failure"
 
     async def async_start(self) -> None:
         """Initialize storage, workers, and state listener."""
@@ -137,6 +142,10 @@ class CompactAdxRuntime:
         if len(self._buffer) >= self.max_buffer_records:
             self._accepting = False
             self._last_error = "BufferFullError"
+            self._show_failure_notification(
+                "The in-memory buffer reached its limit. New state changes are "
+                "paused until durable queue space becomes available."
+            )
             self._notify_listeners()
             return
         self._buffer.append(record)
@@ -159,11 +168,25 @@ class CompactAdxRuntime:
             except QueueFullError as err:
                 self._accepting = False
                 self._last_error = type(err).__name__
+                self._show_failure_notification(
+                    "The durable queue reached its configured record limit. "
+                    "Ingestion is paused until older records are acknowledged."
+                )
+                self._notify_listeners()
+                return
+            except (OSError, TypeError, ValueError) as err:
+                self._last_error = type(err).__name__
+                _LOGGER.error("Compact ADX queue flush failed: %s", err)
+                self._show_failure_notification(
+                    "Compact ADX could not persist buffered state changes. "
+                    "Check the integration logs."
+                )
                 self._notify_listeners()
                 return
             del self._buffer[: len(batch)]
             if not self._accepting:
                 self._accepting = True
+                self._clear_failure_notification()
             self._notify_listeners()
 
     async def _ingest_loop(self) -> None:
@@ -186,22 +209,35 @@ class CompactAdxRuntime:
                 self._last_success = datetime.now(UTC)
                 self._last_error = None
                 self._reauth_started = False
+                self._clear_failure_notification()
                 delay = self.retry_initial
                 self._notify_listeners()
             except CompactAdxAuthError as err:
                 self._last_error = type(err).__name__
+                self._show_failure_notification(
+                    "Compact ADX authentication failed. Reauthentication is "
+                    "required; queued records remain stored."
+                )
                 self._start_reauth()
                 await asyncio.sleep(min(delay, self.retry_max))
                 delay = min(delay * 2, self.retry_max)
             except (OSError, ValueError) as err:
                 self._last_error = type(err).__name__
                 _LOGGER.error("Compact ADX queue operation failed: %s", err)
+                self._show_failure_notification(
+                    "Compact ADX ingestion is deferred. Queued records remain "
+                    "stored; check the integration logs."
+                )
                 self._notify_listeners()
                 await asyncio.sleep(min(delay, self.retry_max))
                 delay = min(delay * 2, self.retry_max)
             except Exception as err:
                 self._last_error = type(err).__name__
                 _LOGGER.error("Compact ADX ingestion deferred: %s", err)
+                self._show_failure_notification(
+                    "Compact ADX ingestion is deferred. Queued records remain "
+                    "stored; check the integration logs."
+                )
                 self._notify_listeners()
                 await asyncio.sleep(min(delay, self.retry_max))
                 delay = min(delay * 2, self.retry_max)
@@ -215,3 +251,16 @@ class CompactAdxRuntime:
     def _notify_listeners(self) -> None:
         for update_callback in tuple(self._listeners):
             update_callback()
+
+    @callback
+    def _show_failure_notification(self, message: str) -> None:
+        async_create(
+            self.hass,
+            message,
+            title="Compact ADX ingestion needs attention",
+            notification_id=self._notification_id,
+        )
+
+    @callback
+    def _clear_failure_notification(self) -> None:
+        async_dismiss(self.hass, self._notification_id)

@@ -65,3 +65,35 @@ def test_excluded_entity_glob_and_unknown_state_are_dropped():
     now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
     assert sampler.compact("sensor.compact_adx_test", "1", {}, now) is None
     assert sampler.compact("sensor.live", "unavailable", {}, now) is None
+
+
+def test_password_input_text_is_never_exported():
+    sampler = CompactSampler(SamplerConfig())
+    now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+    assert (
+        sampler.compact(
+            "input_text.api_key",
+            "topsecret",
+            {"mode": "password"},
+            now,
+            "",
+        )
+        is None
+    )
+
+
+def test_datetime_attribute_is_serialized_to_iso_string():
+    sampler = CompactSampler(
+        SamplerConfig(attributes=frozenset({"last_triggered"}))
+    )
+    now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+    row = sampler.compact(
+        "automation.pump",
+        "on",
+        {"last_triggered": datetime(2026, 1, 1, 11, 0, 0, tzinfo=UTC)},
+        now,
+        "on",
+        {"last_triggered": datetime(2026, 1, 1, 10, 0, 0, tzinfo=UTC)},
+    )
+    assert row is not None
+    assert row["attributes"]["last_triggered"] == "2026-01-01T11:00:00Z"

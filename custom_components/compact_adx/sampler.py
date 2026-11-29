@@ -5,7 +5,8 @@ from __future__ import annotations
 import fnmatch
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
+from enum import Enum
 from typing import Any
 
 from .const import (
@@ -58,6 +59,11 @@ class CompactSampler:
             return None
         if state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
             return None
+        if (
+            entity_id.startswith("input_text.")
+            and str(attributes.get("mode") or "") == "password"
+        ):
+            return None
 
         domain = entity_id.partition(".")[0]
         numeric = _is_numeric(state)
@@ -94,7 +100,7 @@ class CompactSampler:
 
         self._last_sampled[entity_id] = timestamp
         compact_attributes = {
-            key: attributes[key]
+            key: _json_safe_value(attributes[key])
             for key in self.config.attributes
             if key in attributes and attributes[key] is not None
         }
@@ -143,3 +149,20 @@ def _is_timestamp_value(value: str, attributes: Mapping[str, Any]) -> bool:
         and value[4:5] == "-"
         and value[10:11] == "T"
     )
+
+
+def _json_safe_value(value: Any) -> Any:
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat().replace("+00:00", "Z")
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Mapping):
+        return {
+            str(key): _json_safe_value(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_json_safe_value(item) for item in value]
+    return value
