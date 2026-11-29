@@ -43,7 +43,6 @@ DEFAULT_ATTRIBUTES = (
     "event_type",
     "fan_mode",
     "hvac_action",
-    "last_triggered",
     "preset_mode",
     "source_type",
 )

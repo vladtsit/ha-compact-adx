@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- Stop persisting duplicate automation/script `last_triggered` timestamps.
+- Continue using `last_triggered` in memory for execution detection and store
+  the event time in `last_updated`.
+
 ## 0.1.3
 
 - Omit repeated current metadata attributes (`device_class`, `state_class`,

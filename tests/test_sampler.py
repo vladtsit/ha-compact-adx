@@ -55,7 +55,7 @@ def test_automation_executes_when_last_triggered_changes():
         {"last_triggered": "2026-01-01T11:00:00Z"},
     )
     assert row is not None
-    assert row["attributes"]["last_triggered"] == "2026-01-01T12:00:00Z"
+    assert row["attributes"] == {}
 
 
 def test_excluded_entity_glob_and_unknown_state_are_dropped():
@@ -119,16 +119,22 @@ def test_default_attributes_only_keep_historical_values():
 
 def test_datetime_attribute_is_serialized_to_iso_string():
     sampler = CompactSampler(
-        SamplerConfig(attributes=frozenset({"last_triggered"}))
+        SamplerConfig(attributes=frozenset({"custom_datetime"}))
     )
     now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
     row = sampler.compact(
         "automation.pump",
         "on",
-        {"last_triggered": datetime(2026, 1, 1, 11, 0, 0, tzinfo=UTC)},
+        {
+            "last_triggered": "2026-01-01T12:00:00Z",
+            "custom_datetime": datetime(2026, 1, 1, 11, 0, 0, tzinfo=UTC),
+        },
         now,
         "on",
-        {"last_triggered": datetime(2026, 1, 1, 10, 0, 0, tzinfo=UTC)},
+        {
+            "last_triggered": "2026-01-01T11:00:00Z",
+            "custom_datetime": datetime(2026, 1, 1, 10, 0, 0, tzinfo=UTC),
+        },
     )
     assert row is not None
-    assert row["attributes"]["last_triggered"] == "2026-01-01T11:00:00Z"
+    assert row["attributes"]["custom_datetime"] == "2026-01-01T11:00:00Z"

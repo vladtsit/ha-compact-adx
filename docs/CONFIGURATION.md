@@ -22,7 +22,7 @@ Include and exclude behavior:
 The default allowlist is:
 
 ```text
-event_type,fan_mode,hvac_action,last_triggered,preset_mode,source_type
+event_type,fan_mode,hvac_action,preset_mode,source_type
 ```
 
 These attributes describe historical behavior and cannot be reconstructed from
@@ -30,6 +30,10 @@ the entity's current Home Assistant state. Current `device_class`,
 `state_class`, and `unit_of_measurement` metadata is intentionally omitted;
 readers that need units or classes should enrich records from Home Assistant
 entity registry/configuration.
+
+Automation and script `last_triggered` values are used by the sampler to detect
+executions but are not persisted. The emitted row's `last_updated` timestamp is
+the execution time, avoiding a duplicate timestamp in every execution record.
 
 Every other attribute is dropped. Re-adding attributes may undo the storage
 savings and should be tested by measuring actual extent growth.
@@ -39,7 +43,8 @@ savings and should be tested by measuring actual extent growth.
 Default sample interval: 60 seconds.
 
 - Numeric and timestamp state values are sampled once per interval.
-- Automations and scripts emit when `last_triggered` changes.
+- Automations and scripts emit when `last_triggered` changes, while
+  `last_updated` records the execution time in ADX.
 - Other categorical entities emit on state transitions.
 - Unknown/unavailable values are ignored.
 

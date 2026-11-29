@@ -77,7 +77,8 @@ The config flow validates Viewer access before creating an entry.
 - Numeric values: one record per entity per 60 seconds.
 - Timestamp-valued sensors: one record per 60 seconds.
 - Categorical values: state transitions only.
-- Automations/scripts: only when `last_triggered` changes.
+- Automations/scripts: only when `last_triggered` changes; execution time is
+  stored in `last_updated`, not duplicated in `attributes`.
 - `unknown` and `unavailable`: ignored.
 - `context` and `last_changed`: omitted and stored as null.
 - Attributes are allowlisted to historical behavior only. Current metadata such
