@@ -1,6 +1,9 @@
 {
   "domain": "compact_adx",
   "name": "Compact ADX",
+  "categories": [
+    "computers_network.cloud_developer_tools"
+  ],
   "codeowners": [
     "@vladtsit"
   ],

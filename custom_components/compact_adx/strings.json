@@ -16,7 +16,7 @@
           "site": "Site name"
         },
         "data_description": {
-          "cluster_uri": "Query URI such as https://cluster.region.kusto.windows.net.",
+          "cluster_uri": "The cluster query URI, without an ingest- prefix.",
           "mapping": "Existing JSON ingestion mapping, normally ha_json_mapping.",
           "site": "Descriptive label used in the configuration title."
         }
