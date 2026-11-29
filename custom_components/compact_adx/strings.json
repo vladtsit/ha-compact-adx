@@ -1,0 +1,81 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Compact ADX",
+        "description": "The application needs Database Viewer and Database Ingestor on the selected database.",
+        "data": {
+          "name": "Instance name",
+          "cluster_uri": "Cluster URI",
+          "database": "Database",
+          "table": "Table",
+          "mapping": "Ingestion mapping",
+          "tenant_id": "Tenant ID",
+          "client_id": "Application/client ID",
+          "client_secret": "Client secret",
+          "site": "Site name"
+        },
+        "data_description": {
+          "cluster_uri": "Query URI such as https://cluster.region.kusto.windows.net.",
+          "mapping": "Existing JSON ingestion mapping, normally ha_json_mapping.",
+          "site": "Descriptive label used in the configuration title."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Refresh Compact ADX credentials",
+        "data": {
+          "tenant_id": "Tenant ID",
+          "client_id": "Application/client ID",
+          "client_secret": "Client secret"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The cluster, database, or table could not be validated.",
+      "invalid_auth": "Authentication failed."
+    },
+    "abort": {
+      "already_configured": "This cluster, database, and table are already configured.",
+      "reauth_successful": "Authentication was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Compact ADX behavior",
+        "description": "Comma-separated filters are empty by default. Numeric/timestamp values are sampled; categorical values are transition-only.",
+        "data": {
+          "sample_interval": "Sample interval (seconds)",
+          "flush_interval": "Flush interval (seconds)",
+          "batch_size": "Maximum batch size",
+          "max_queue_records": "Maximum durable queued records",
+          "max_buffer_records": "Maximum in-memory records",
+          "retry_initial": "Initial retry delay (seconds)",
+          "retry_max": "Maximum retry delay (seconds)",
+          "include_domains": "Include domains (comma-separated)",
+          "exclude_domains": "Exclude domains (comma-separated)",
+          "include_entity_globs": "Include entity globs (comma-separated)",
+          "exclude_entity_globs": "Exclude entity globs (comma-separated)",
+          "exclude_entities": "Exclude exact entities (comma-separated)",
+          "attributes": "Attributes to retain (comma-separated)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "queued_records": {
+        "name": "Queued records"
+      },
+      "records_sent": {
+        "name": "Records sent"
+      },
+      "queue_bytes": {
+        "name": "Queue size"
+      },
+      "last_success": {
+        "name": "Last successful ingestion"
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "domain": "compact_adx",
+  "name": "Compact ADX",
+  "codeowners": [
+    "@vladtsit"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/vladtsit/ha-compact-adx",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/vladtsit/ha-compact-adx/issues",
+  "loggers": [
+    "custom_components.compact_adx"
+  ],
+  "requirements": [],
+  "version": "0.1.0"
+}
