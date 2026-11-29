@@ -28,6 +28,7 @@ from .const import (
     CONF_TENANT_ID,
     DEFAULT_ATTRIBUTES,
     DEFAULT_BATCH_SIZE,
+    DEFAULT_EXCLUDE_ENTITIES,
     DEFAULT_EXCLUDE_ENTITY_GLOBS,
     DEFAULT_FLUSH_INTERVAL,
     DEFAULT_MAPPING,
@@ -98,7 +99,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 )
             ),
             exclude_entities=frozenset(
-                _csv(options.get(CONF_EXCLUDE_ENTITIES))
+                (*DEFAULT_EXCLUDE_ENTITIES, *_csv(options.get(CONF_EXCLUDE_ENTITIES)))
             ),
             attributes=frozenset(
                 _csv(options.get(CONF_ATTRIBUTES, DEFAULT_ATTRIBUTES))

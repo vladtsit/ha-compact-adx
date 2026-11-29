@@ -69,6 +69,13 @@ DEFAULT_EXCLUDE_ENTITY_GLOBS = (
     "event.dahua*_object_detected",
 )
 
+DEFAULT_EXCLUDE_ENTITIES = (
+    "sensor.queued_records",
+    "sensor.records_sent",
+    "sensor.queue_size",
+    "sensor.last_successful_ingestion",
+)
+
 STATE_UNKNOWN = "unknown"
 STATE_UNAVAILABLE = "unavailable"
 

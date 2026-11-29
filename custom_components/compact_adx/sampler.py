@@ -11,6 +11,7 @@ from typing import Any
 
 from .const import (
     DEFAULT_ATTRIBUTES,
+    DEFAULT_EXCLUDE_ENTITIES,
     DEFAULT_SAMPLED_DOMAINS,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -26,7 +27,9 @@ class SamplerConfig:
     exclude_domains: frozenset[str] = field(default_factory=frozenset)
     include_entity_globs: tuple[str, ...] = ()
     exclude_entity_globs: tuple[str, ...] = ()
-    exclude_entities: frozenset[str] = field(default_factory=frozenset)
+    exclude_entities: frozenset[str] = field(
+        default_factory=lambda: frozenset(DEFAULT_EXCLUDE_ENTITIES)
+    )
     attributes: frozenset[str] = field(
         default_factory=lambda: frozenset(DEFAULT_ATTRIBUTES)
     )

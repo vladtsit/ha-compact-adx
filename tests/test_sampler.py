@@ -67,6 +67,23 @@ def test_excluded_entity_glob_and_unknown_state_are_dropped():
     assert sampler.compact("sensor.live", "unavailable", {}, now) is None
 
 
+def test_diagnostic_entities_are_excluded_by_default():
+    sampler = CompactSampler(SamplerConfig())
+    now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+    assert sampler.compact("sensor.queued_records", "2", {}, now) is None
+    assert sampler.compact("sensor.records_sent", "10", {}, now) is None
+    assert sampler.compact("sensor.queue_size", "1024", {}, now) is None
+    assert (
+        sampler.compact(
+            "sensor.last_successful_ingestion",
+            "2026-01-01T11:00:00Z",
+            {"device_class": "timestamp"},
+            now,
+        )
+        is None
+    )
+
+
 def test_password_input_text_is_never_exported():
     sampler = CompactSampler(SamplerConfig())
     now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)

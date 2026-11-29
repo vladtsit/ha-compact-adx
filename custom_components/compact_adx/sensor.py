@@ -30,6 +30,7 @@ DESCRIPTIONS = (
     CompactAdxSensorDescription(
         key="queued_records",
         translation_key="queued_records",
+        suggested_object_id="compact_adx_queued_records",
         icon="mdi:tray-full",
         native_unit_of_measurement="records",
         state_class=SensorStateClass.MEASUREMENT,
@@ -38,6 +39,7 @@ DESCRIPTIONS = (
     CompactAdxSensorDescription(
         key="records_sent",
         translation_key="records_sent",
+        suggested_object_id="compact_adx_records_sent",
         icon="mdi:counter",
         native_unit_of_measurement="records",
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -46,6 +48,7 @@ DESCRIPTIONS = (
     CompactAdxSensorDescription(
         key="queue_bytes",
         translation_key="queue_bytes",
+        suggested_object_id="compact_adx_queue_size",
         icon="mdi:database",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
@@ -55,6 +58,7 @@ DESCRIPTIONS = (
     CompactAdxSensorDescription(
         key="last_success",
         translation_key="last_success",
+        suggested_object_id="compact_adx_last_success",
         icon="mdi:check-circle",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda data: data["last_success"],

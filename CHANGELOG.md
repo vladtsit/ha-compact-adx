@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Prevent diagnostic sensors from being exported back to ADX under generic
+  Home Assistant-generated entity IDs.
+- Add stable suggested diagnostic entity IDs and regression coverage.
+
 ## 0.1.0
 
 - Initial compact sampler and entity filters

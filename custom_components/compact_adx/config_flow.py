@@ -42,6 +42,7 @@ from .const import (
     CONF_TENANT_ID,
     DEFAULT_ATTRIBUTES,
     DEFAULT_BATCH_SIZE,
+    DEFAULT_EXCLUDE_ENTITIES,
     DEFAULT_EXCLUDE_ENTITY_GLOBS,
     DEFAULT_FLUSH_INTERVAL,
     DEFAULT_MAPPING,
@@ -132,7 +133,9 @@ def _options_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
             ): str,
             vol.Optional(
                 CONF_EXCLUDE_ENTITIES,
-                default=defaults.get(CONF_EXCLUDE_ENTITIES, ""),
+                default=defaults.get(
+                    CONF_EXCLUDE_ENTITIES, ", ".join(DEFAULT_EXCLUDE_ENTITIES)
+                ),
             ): str,
             vol.Optional(
                 CONF_ATTRIBUTES,
