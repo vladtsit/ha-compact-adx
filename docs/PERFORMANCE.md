@@ -46,11 +46,17 @@ For a measured Spain sample:
 
 - ~149 compact rows/minute
 - ~214,000 rows/day
-- ~116 logical bytes/row
-- ~25 MiB logical/day before ADX compression
+- roughly 64 logical bytes/row with dynamic attributes only
+- roughly 13 MiB logical/day before ADX compression
 
 Always measure actual extent growth on the target cluster; compression varies
 substantially by entity IDs, values, attributes, and extent age.
+
+Static entity metadata is omitted by default. The default dynamic allowlist
+only retains historical behavior such as `last_triggered`, mode changes, and
+source/event type. On a recent Spain sample, omitting `device_class`,
+`state_class`, and `unit_of_measurement` reduced serialized attribute data from
+about 56.7 to 4.7 bytes per row; actual compressed savings must be measured.
 
 Keep a multi-GiB operational margin on Azure Data Explorer free clusters. The
 displayed remaining storage and admission limit can differ because of service

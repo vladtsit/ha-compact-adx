@@ -99,6 +99,24 @@ def test_password_input_text_is_never_exported():
     )
 
 
+def test_default_attributes_only_keep_historical_values():
+    sampler = CompactSampler(SamplerConfig())
+    now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+    row = sampler.compact(
+        "sensor.temperature",
+        "20.1",
+        {
+            "device_class": "temperature",
+            "state_class": "measurement",
+            "unit_of_measurement": "°C",
+            "source_type": "mqtt",
+        },
+        now,
+    )
+    assert row is not None
+    assert row["attributes"] == {"source_type": "mqtt"}
+
+
 def test_datetime_attribute_is_serialized_to_iso_string():
     sampler = CompactSampler(
         SamplerConfig(attributes=frozenset({"last_triggered"}))

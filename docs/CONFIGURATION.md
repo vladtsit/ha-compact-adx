@@ -22,11 +22,17 @@ Include and exclude behavior:
 The default allowlist is:
 
 ```text
-device_class,event_type,fan_mode,hvac_action,last_triggered,preset_mode,source_type,state_class,unit_of_measurement
+event_type,fan_mode,hvac_action,last_triggered,preset_mode,source_type
 ```
 
-Every other attribute is dropped. Re-adding large dynamic attributes may undo
-the storage savings and should be tested by measuring actual extent growth.
+These attributes describe historical behavior and cannot be reconstructed from
+the entity's current Home Assistant state. Current `device_class`,
+`state_class`, and `unit_of_measurement` metadata is intentionally omitted;
+readers that need units or classes should enrich records from Home Assistant
+entity registry/configuration.
+
+Every other attribute is dropped. Re-adding attributes may undo the storage
+savings and should be tested by measuring actual extent growth.
 
 ## Sampling
 

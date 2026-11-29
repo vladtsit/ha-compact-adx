@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- Omit repeated current metadata attributes (`device_class`, `state_class`,
+  and `unit_of_measurement`) from new rows.
+- Retain dynamic historical attributes such as execution timestamps, event
+  types, HVAC modes, and source types.
+
 ## 0.1.2
 
 - Restore compatibility with Home Assistant 2026.11 diagnostic entity

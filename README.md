@@ -80,8 +80,10 @@ The config flow validates Viewer access before creating an entry.
 - Automations/scripts: only when `last_triggered` changes.
 - `unknown` and `unavailable`: ignored.
 - `context` and `last_changed`: omitted and stored as null.
-- Attributes are allowlisted. Values such as `friendly_name`, credentials,
-  entity registry metadata, and raw camera/image payloads are not forwarded.
+- Attributes are allowlisted to historical behavior only. Current metadata such
+  as units, state class, and device class is not repeated in every row; readers
+  can enrich it from Home Assistant configuration. Values such as
+  `friendly_name`, credentials, and raw camera/image payloads are not forwarded.
 
 ## Diagnostics
 

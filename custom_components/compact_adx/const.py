@@ -40,15 +40,12 @@ DEFAULT_RETRY_INITIAL = 5
 DEFAULT_RETRY_MAX = 300
 
 DEFAULT_ATTRIBUTES = (
-    "device_class",
     "event_type",
     "fan_mode",
     "hvac_action",
     "last_triggered",
     "preset_mode",
     "source_type",
-    "state_class",
-    "unit_of_measurement",
 )
 
 DEFAULT_SAMPLED_DOMAINS = frozenset(
