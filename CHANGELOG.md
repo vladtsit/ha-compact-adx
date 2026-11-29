@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- Restore compatibility with Home Assistant 2026.11 diagnostic entity
+  descriptions.
+- Tie worker tasks to config-entry shutdown and stop them if platform setup
+  fails.
+
 ## 0.1.1
 
 - Prevent diagnostic sensors from being exported back to ADX under generic

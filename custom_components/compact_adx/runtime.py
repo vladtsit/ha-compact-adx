@@ -70,11 +70,11 @@ class CompactAdxRuntime:
             EVENT_STATE_CHANGED, self._state_changed
         )
         self._tasks = [
-            self.hass.async_create_task(
-                self._buffer_loop(), f"{DOMAIN} buffer worker"
+            self.entry.async_create_background_task(
+                self.hass, self._buffer_loop(), f"{DOMAIN} buffer worker"
             ),
-            self.hass.async_create_task(
-                self._ingest_loop(), f"{DOMAIN} ingest worker"
+            self.entry.async_create_background_task(
+                self.hass, self._ingest_loop(), f"{DOMAIN} ingest worker"
             ),
         ]
 
