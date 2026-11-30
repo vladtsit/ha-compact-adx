@@ -72,6 +72,22 @@ Required values:
 
 The config flow validates Viewer access before creating an entry.
 
+### Update credentials in Home Assistant
+
+To rotate an expired client secret or change the Entra application:
+
+1. Open **Settings → Devices & services**.
+2. Select the **Compact ADX** integration.
+3. Open the entry menu for the destination and choose **Reconfigure**.
+4. Enter the Tenant ID, Application/client ID, and the complete replacement
+   client secret.
+5. Select **Submit**.
+
+Compact ADX validates Viewer access before saving. The entry and queue are then
+reloaded with the new credentials. The client secret is never pre-filled.
+Cluster, database, table, and ingestion mapping stay unchanged, so a durable
+queue is not redirected to a different destination.
+
 ## Default compaction
 
 - Numeric values: one record per entity per 60 seconds.

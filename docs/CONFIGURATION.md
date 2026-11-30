@@ -1,5 +1,16 @@
 # Configuration
 
+## Credentials
+
+Open **Settings → Devices & services → Compact ADX**, open the entry menu, and
+choose **Reconfigure**. Enter the Tenant ID, Application/client ID, and the full
+replacement client secret, then submit. The client secret is intentionally not
+displayed or pre-filled.
+
+The flow validates the replacement credentials before saving and reloads the
+entry. It does not change the cluster, database, table, or ingestion mapping,
+which keeps the existing durable queue pointed at the same destination.
+
 ## Filters
 
 Filter strings are comma-separated.

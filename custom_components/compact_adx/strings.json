@@ -28,6 +28,15 @@
           "client_id": "Application/client ID",
           "client_secret": "Client secret"
         }
+      },
+      "reconfigure": {
+        "title": "Update Compact ADX credentials",
+        "description": "Replace the Entra application credentials used for the existing cluster, database, table, and mapping. Enter the full client secret again; stored secrets are never pre-filled.",
+        "data": {
+          "tenant_id": "Tenant ID",
+          "client_id": "Application/client ID",
+          "client_secret": "Client secret"
+        }
       }
     },
     "error": {
@@ -36,7 +45,8 @@
     },
     "abort": {
       "already_configured": "This cluster, database, and table are already configured.",
-      "reauth_successful": "Authentication was updated."
+      "reauth_successful": "Authentication was updated.",
+      "reconfigure_successful": "Compact ADX credentials were updated."
     }
   },
   "options": {

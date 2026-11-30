@@ -228,6 +228,47 @@ class CompactAdxConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Update the stored Entra application credentials."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            client = self._client_from_data({**entry.data, **user_input})
+            try:
+                await client.validate_connection()
+            except CompactAdxAuthError:
+                errors["base"] = "invalid_auth"
+            except CompactAdxIngestError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=user_input
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_TENANT_ID): str,
+                vol.Required(CONF_CLIENT_ID): str,
+                vol.Required(CONF_CLIENT_SECRET): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                schema,
+                user_input
+                or {
+                    CONF_TENANT_ID: entry.data[CONF_TENANT_ID],
+                    CONF_CLIENT_ID: entry.data[CONF_CLIENT_ID],
+                },
+            ),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):

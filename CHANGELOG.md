@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+
+- Add a UI reconfigure flow for Entra tenant, application, and client-secret
+  rotation.
+- Validate replacement credentials before saving and keep the existing ADX
+  destination and durable queue unchanged.
+
 ## 0.1.4
 
 - Stop persisting duplicate automation/script `last_triggered` timestamps.
