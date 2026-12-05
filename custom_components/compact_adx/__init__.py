@@ -78,9 +78,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.data[CONF_CLIENT_SECRET],
     )
     options = entry.options
+    queue_name = f"{entry.entry_id}.sqlite3"
     queue = DurableQueue(
-        Path(hass.config.path(".storage", DOMAIN, f"{entry.entry_id}.sqlite3")),
+        # HA excludes the contents of .cache from its Core archives.
+        Path(hass.config.path(".cache", DOMAIN, queue_name)),
         int(options.get(CONF_MAX_QUEUE_RECORDS, DEFAULT_MAX_QUEUE_RECORDS)),
+        backup_path=Path(hass.config.path(".storage", DOMAIN, queue_name)),
     )
     sampler = CompactSampler(
         SamplerConfig(

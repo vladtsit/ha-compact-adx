@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6
+
+- Give Home Assistant backups a consistent SQLite snapshot of the pending ADX
+  queue rather than archiving live WAL files. Collection and ingestion continue
+  while the archive is being written.
+- Import the previous queue on upgrade and recover its snapshot on restore.
+
 ## 0.1.5
 
 - Add a UI reconfigure flow for Entra tenant, application, and client-secret
