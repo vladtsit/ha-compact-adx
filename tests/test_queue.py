@@ -1,3 +1,9 @@
+import shutil
+import sqlite3
+from contextlib import closing
+
+import pytest
+
 from custom_components.compact_adx.queue import DurableQueue, QueueFullError
 
 
@@ -48,3 +54,66 @@ def test_queue_survives_reopen(tmp_path):
     assert records == [{"entity_id": "sensor.a", "state": "1"}]
     reader.commit_batch(ids)
     assert reader.count() == 0
+
+
+def test_upgrade_reads_uncheckpointed_legacy_wal(tmp_path):
+    legacy_path = tmp_path / ".storage" / "queue.sqlite3"
+    live_path = tmp_path / ".cache" / "queue.sqlite3"
+    legacy = DurableQueue(legacy_path, max_records=10)
+    legacy.initialize()
+
+    with closing(sqlite3.connect(legacy_path)) as writer:
+        writer.execute("INSERT INTO pending (payload) VALUES ('{\"state\":\"1\"}')")
+        writer.commit()
+        assert legacy_path.with_suffix(".sqlite3-wal").stat().st_size > 0
+
+        upgraded = DurableQueue(live_path, max_records=10, backup_path=legacy_path)
+        upgraded.initialize()
+        assert upgraded.fetch_batch(10)[1] == [{"state": "1"}]
+
+    upgraded.enqueue_many([{"state": "2"}])
+    upgraded.initialize()
+    assert upgraded.fetch_batch(10)[1] == [{"state": "1"}, {"state": "2"}]
+
+
+def test_backup_snapshot_restores_without_sidecars(tmp_path):
+    live_path = tmp_path / ".cache" / "queue.sqlite3"
+    backup_path = tmp_path / ".storage" / "queue.sqlite3"
+    live = DurableQueue(live_path, max_records=10, backup_path=backup_path)
+    live.initialize()
+
+    with closing(sqlite3.connect(live_path)) as writer:
+        writer.execute("INSERT INTO pending (payload) VALUES ('{\"state\":\"1\"}')")
+        writer.commit()
+        assert live_path.with_suffix(".sqlite3-wal").stat().st_size > 0
+        live.write_backup_snapshot()
+
+    live.enqueue_many([{"state": "2"}])
+    assert live.count() == 2
+    assert list(backup_path.parent.iterdir()) == [backup_path]
+
+    restored_backup = tmp_path / "restore" / ".storage" / "queue.sqlite3"
+    restored_backup.parent.mkdir(parents=True)
+    shutil.copyfile(backup_path, restored_backup)
+    restored_live = tmp_path / "restore" / ".cache" / "queue.sqlite3"
+    restored = DurableQueue(restored_live, max_records=10, backup_path=restored_backup)
+    restored.initialize()
+    assert restored.fetch_batch(10)[1] == [{"state": "1"}]
+    assert list(restored_backup.parent.iterdir()) == [restored_backup]
+
+
+def test_failed_snapshot_preserves_previous_backup(tmp_path):
+    backup_path = tmp_path / ".storage" / "queue.sqlite3"
+    live_path = tmp_path / ".cache" / "queue.sqlite3"
+    live = DurableQueue(live_path, max_records=10, backup_path=backup_path)
+    live.initialize()
+    live.enqueue_many([{"state": "1"}])
+    live.write_backup_snapshot()
+    old_snapshot = backup_path.read_bytes()
+
+    live_path.unlink()
+    with pytest.raises(sqlite3.OperationalError):
+        live.write_backup_snapshot()
+
+    assert backup_path.read_bytes() == old_snapshot
+    assert list(backup_path.parent.iterdir()) == [backup_path]

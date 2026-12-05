@@ -69,3 +69,14 @@ Default sample interval: 60 seconds.
 
 At the cap, event acceptance pauses. Increase the limit only after checking disk
 space and the reason ADX ingestion is failing.
+
+Starting with 0.1.6, the live durable queue is under `.cache/compact_adx` in the
+Home Assistant configuration directory. Do not clear that subdirectory while it
+contains records awaiting acknowledgment. Home Assistant excludes this directory
+from its archives. Its pre-backup hook instead saves a standalone SQLite snapshot
+of committed pending records under `.storage/compact_adx`. On upgrade or restore,
+Compact ADX uses that file to seed the live queue if one does not already exist.
+
+Before downgrading to 0.1.5 or earlier, let Compact ADX deliver all pending records
+and create a fresh Home Assistant backup. Older versions only know the queue
+path under `.storage/compact_adx`.
