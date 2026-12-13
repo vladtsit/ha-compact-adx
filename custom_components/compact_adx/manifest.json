@@ -1,6 +1,7 @@
 {
   "domain": "compact_adx",
   "name": "Compact ADX",
+  "after_dependencies": ["recorder"],
   "categories": [
     "computers_network.cloud_developer_tools"
   ],
