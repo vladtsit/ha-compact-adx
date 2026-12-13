@@ -77,3 +77,8 @@ STATE_UNAVAILABLE = "unavailable"
 
 TOKEN_SAFETY_MARGIN_SECONDS = 60
 HTTP_TIMEOUT_SECONDS = 30
+
+CONF_AVAILABILITY = "record_availability"
+CONF_RECOVERY = "recovery_minutes"
+CONF_ROLLUPS = "minute_automations"
+DEFAULT_RECOVERY = 360

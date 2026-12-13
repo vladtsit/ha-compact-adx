@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Final
 
 from .const import (
     CONF_ATTRIBUTES,
+    CONF_AVAILABILITY,
     CONF_BATCH_SIZE,
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
@@ -21,8 +22,10 @@ from .const import (
     CONF_MAPPING,
     CONF_MAX_BUFFER_RECORDS,
     CONF_MAX_QUEUE_RECORDS,
+    CONF_RECOVERY,
     CONF_RETRY_INITIAL,
     CONF_RETRY_MAX,
+    CONF_ROLLUPS,
     CONF_SAMPLE_INTERVAL,
     CONF_TABLE,
     CONF_TENANT_ID,
@@ -34,12 +37,14 @@ from .const import (
     DEFAULT_MAPPING,
     DEFAULT_MAX_BUFFER_RECORDS,
     DEFAULT_MAX_QUEUE_RECORDS,
+    DEFAULT_RECOVERY,
     DEFAULT_RETRY_INITIAL,
     DEFAULT_RETRY_MAX,
     DEFAULT_SAMPLE_INTERVAL,
     DEFAULT_TABLE,
     DOMAIN,
 )
+from .rollup import DEFAULT_ROLLUPS
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -53,9 +58,7 @@ PLATFORMS: Final = ["sensor"]
 def _csv(value: object) -> tuple[str, ...]:
     if isinstance(value, (list, tuple, set, frozenset)):
         return tuple(str(item).strip() for item in value if str(item).strip())
-    return tuple(
-        item.strip() for item in str(value or "").split(",") if item.strip()
-    )
+    return tuple(item.strip() for item in str(value or "").split(",") if item.strip())
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -87,14 +90,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     sampler = CompactSampler(
         SamplerConfig(
+            availability=options.get(CONF_AVAILABILITY, True),
+            rollups=_csv(options.get(CONF_ROLLUPS, DEFAULT_ROLLUPS)),
             sample_interval=int(
                 options.get(CONF_SAMPLE_INTERVAL, DEFAULT_SAMPLE_INTERVAL)
             ),
             include_domains=frozenset(_csv(options.get(CONF_INCLUDE_DOMAINS))),
             exclude_domains=frozenset(_csv(options.get(CONF_EXCLUDE_DOMAINS))),
-            include_entity_globs=_csv(
-                options.get(CONF_INCLUDE_ENTITY_GLOBS)
-            ),
+            include_entity_globs=_csv(options.get(CONF_INCLUDE_ENTITY_GLOBS)),
             exclude_entity_globs=_csv(
                 options.get(
                     CONF_EXCLUDE_ENTITY_GLOBS,
@@ -117,14 +120,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         sampler,
         int(options.get(CONF_FLUSH_INTERVAL, DEFAULT_FLUSH_INTERVAL)),
         int(options.get(CONF_BATCH_SIZE, DEFAULT_BATCH_SIZE)),
-        int(
-            options.get(
-                CONF_MAX_BUFFER_RECORDS, DEFAULT_MAX_BUFFER_RECORDS
-            )
-        ),
+        int(options.get(CONF_MAX_BUFFER_RECORDS, DEFAULT_MAX_BUFFER_RECORDS)),
         int(options.get(CONF_RETRY_INITIAL, DEFAULT_RETRY_INITIAL)),
         int(options.get(CONF_RETRY_MAX, DEFAULT_RETRY_MAX)),
     )
+    runtime.recovery_minutes = int(options.get(CONF_RECOVERY, DEFAULT_RECOVERY))
     await runtime.async_start()
     entry.runtime_data = runtime
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))

@@ -93,14 +93,45 @@ queue is not redirected to a different destination.
 - Numeric values: one record per entity per 60 seconds.
 - Timestamp-valued sensors: one record per 60 seconds.
 - Categorical values: state transitions only.
-- Automations/scripts: only when `last_triggered` changes; execution time is
-  stored in `last_updated`, not duplicated in `attributes`.
-- `unknown` and `unavailable`: ignored.
+- Execution timestamps are detected from `last_triggered`. You can group selected
+  automation runs by UTC minute in the options.
+- Availability transitions bypass normal sampling for watched entities.
 - `context` and `last_changed`: omitted and stored as null.
 - Attributes are allowlisted to historical behavior only. Current metadata such
   as units, state class, and device class is not repeated in every row; readers
   can enrich it from Home Assistant configuration. Values such as
   `friendly_name`, credentials, and raw camera/image payloads are not forwarded.
+
+## Event history and restart recovery
+
+Compact ADX records actual state transitions for binary sensors, alarm panels,
+timers and control helpers. It also tracks entities and devices carrying
+`power_*`, `monitor_*` or `security_*` labels listed in [recovery.py](custom_components/compact_adx/recovery.py).
+The "Record availability" option records changes to `unknown` or `unavailable`
+and the first valid measurement after them. An initial observation is marked
+with `attributes.initial`. Treat availability separately from an alarm.
+
+For compatible `*_sensor_health` sensors the exporter stores issue IDs, severity,
+reason and cleared IDs. The optional template named after the sensor object ID
+can provide a JSON `registry()` mapping report codes to monitored entity keys.
+A security journal emits changed tags and status fields without message text.
+`*_catalog_health` emits count transitions. Use `last_updated` as event time.
+
+The SQLite checkpoint advances in the same transaction as the queue insert.
+At startup the integration listens to new events and replays important changes
+from Recorder with five seconds of overlap. The replay limit defaults to 360
+minutes. A new queue starts with three minutes of lookback. Zero disables replay.
+Recovery depends on Recorder retention and cannot reconstruct events that HA
+never observed. Replayed rows carry `attributes.replayed`. Ambiguous retries
+and replay batches check existing rows by entity, UTC timestamp and state.
+This reduces duplicates but cannot guarantee exactly-once delivery.
+
+The comma-separated minute aggregation option is empty by default. A selected
+automation still reports state changes. Execution totals appear as ADX-only
+`sensor.compact_adx_runs_<object_id>` records with first and last trigger times.
+Sum their numeric states to combine partial minutes after a reload. Abrupt
+shutdown can lose the unfinished minute. Avoid aggregation for automations
+where the exact time of every invocation matters.
 
 ## Diagnostics
 
@@ -111,6 +142,13 @@ The integration creates:
 - records sent
 - last successful ingestion
 
+- last event and age of the oldest queued row
+- skipped events, recovered records and avoided duplicates
+- last Recorder scan and coverage warnings
+
+Runtime counters reset on reload. ADX-only `sensor.compact_adx_audit` rows
+mark startup, shutdown, scan outcomes, queue pauses and 15-minute heartbeats.
+A successful scan reports source coverage only within Recorder's limits.
 Diagnostics never include credentials or queued event payloads.
 
 ## Resource profile

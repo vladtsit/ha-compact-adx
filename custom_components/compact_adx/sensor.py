@@ -28,6 +28,55 @@ class CompactAdxSensorDescription(SensorEntityDescription):
 
 DESCRIPTIONS = (
     CompactAdxSensorDescription(
+        key="last_event",
+        translation_key="last_event",
+        icon="mdi:clock",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda data: data["last_event"],
+    ),
+    CompactAdxSensorDescription(
+        key="oldest",
+        translation_key="oldest",
+        icon="mdi:counter",
+        native_unit_of_measurement="s",
+        value_fn=lambda data: data["oldest"],
+    ),
+    CompactAdxSensorDescription(
+        key="dropped",
+        translation_key="dropped",
+        icon="mdi:counter",
+        native_unit_of_measurement="records",
+        value_fn=lambda data: data["dropped"],
+    ),
+    CompactAdxSensorDescription(
+        key="recovered",
+        translation_key="recovered",
+        icon="mdi:counter",
+        native_unit_of_measurement="records",
+        value_fn=lambda data: data["recovered"],
+    ),
+    CompactAdxSensorDescription(
+        key="last_scan",
+        translation_key="last_scan",
+        icon="mdi:clock",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda data: data["last_scan"],
+    ),
+    CompactAdxSensorDescription(
+        key="gaps",
+        translation_key="gaps",
+        icon="mdi:counter",
+        native_unit_of_measurement="records",
+        value_fn=lambda data: data["gaps"],
+    ),
+    CompactAdxSensorDescription(
+        key="duplicates",
+        translation_key="duplicates",
+        icon="mdi:counter",
+        native_unit_of_measurement="records",
+        value_fn=lambda data: data["duplicates"],
+    ),
+    CompactAdxSensorDescription(
         key="queued_records",
         translation_key="queued_records",
         icon="mdi:tray-full",
@@ -106,6 +155,8 @@ class CompactAdxDiagnosticSensor(SensorEntity):
             "last_error": self._snapshot.get("last_error"),
             "accepting_events": self._snapshot.get("accepting_events"),
             "tracked_entities": self._snapshot.get("tracked_entities"),
+            "catalog_entities": self._snapshot.get("watched"),
+            "health_keys": self._snapshot.get("health_keys"),
         }
 
     async def async_update(self) -> None:
@@ -114,9 +165,15 @@ class CompactAdxDiagnosticSensor(SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         """Refresh on worker activity."""
-        self._remove_listener = self.runtime.async_add_update_listener(
-            self._async_runtime_update
-        )
+        if self.entity_description.key in (
+            "queued_records",
+            "records_sent",
+            "queue_bytes",
+            "last_success",
+        ):
+            self._remove_listener = self.runtime.async_add_update_listener(
+                self._async_runtime_update
+            )
         await self.async_update()
 
     async def async_will_remove_from_hass(self) -> None:

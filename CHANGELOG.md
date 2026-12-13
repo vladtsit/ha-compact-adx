@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Preserve availability transitions and compact health and journal changes.
+- Add a durable cursor, bounded Recorder replay, shutdown flushing and
+  duplicate checks for ambiguous deliveries.
+- Add queue and recovery diagnostics and optional per-minute execution counts.
+- Keep the existing ADX table, mapping, config entry and pending queue.
+
 ## 0.1.6
 
 - Give Home Assistant backups a consistent SQLite snapshot of the pending ADX

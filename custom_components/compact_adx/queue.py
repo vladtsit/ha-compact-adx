@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -47,9 +49,64 @@ class DurableQueue:
                 )
                 """
             )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS progress "
+                "(k TEXT PRIMARY KEY, v REAL NOT NULL)"
+            )
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA synchronous=NORMAL")
             connection.execute("PRAGMA temp_store=MEMORY")
+            # Pre-upgrade rows may already have reached ADX before a restart.
+            connection.execute(
+                "INSERT OR IGNORE INTO progress(k,v) "
+                "SELECT 'inflight',COALESCE(MAX(id),0) FROM pending"
+            )
+
+    @staticmethod
+    def _value(db, key):
+        row = db.execute("SELECT v FROM progress WHERE k=?", (key,)).fetchone()
+        return row[0] if row else 0
+
+    @staticmethod
+    def _put(db, key, value):
+        db.execute("INSERT OR REPLACE INTO progress(k,v) VALUES (?,?)", (key, value))
+
+    def open_window(self):
+        """Keep the cursor through concurrent writes and interrupted recovery."""
+        with self._connect() as db:
+            cursor = self._value(db, "scan_from") or self._value(db, "checkpoint")
+            if not cursor:
+                cursor = time.time() - 180
+            self._put(db, "scan_from", cursor)
+            return cursor
+
+    def close_window(self):
+        with self._connect() as db:
+            self._put(db, "scan_from", 0)
+
+    def oldest(self):
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT created_at FROM pending ORDER BY id LIMIT 1"
+            ).fetchone()
+            return max(0, int(time.time() - (row[0] - 2440587.5) * 86400)) if row else 0
+
+    def begin_batch(self, limit):
+        """Mark an attempt before network I/O to recognize retried batches."""
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute(
+                "SELECT id,payload FROM pending ORDER BY id LIMIT ?", (limit,)
+            ).fetchall()
+            if not rows:
+                return [], [], False
+            previous = self._value(db, "inflight")
+            self._put(db, "inflight", max(rows[-1][0], previous))
+            return (
+                [r[0] for r in rows],
+                [json.loads(r[1]) for r in rows],
+                rows[0][0] <= previous,
+            )
 
     def enqueue_many(self, records: list[dict[str, Any]]) -> None:
         """Atomically enqueue records, refusing to exceed the configured cap."""
@@ -60,6 +117,7 @@ class DurableQueue:
             for record in records
         ]
         with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             existing = connection.execute("SELECT COUNT(*) FROM pending").fetchone()[0]
             if existing + len(serialized) > self.max_records:
                 raise QueueFullError(
@@ -69,6 +127,18 @@ class DurableQueue:
                 "INSERT INTO pending(payload) VALUES (?)",
                 ((payload,) for payload in serialized),
             )
+
+            checkpoint = max(
+                (
+                    datetime.fromisoformat(r["last_updated"]).timestamp()
+                    for r in records
+                    if r.get("last_updated")
+                    and not r.get("attributes", {}).get("replayed")
+                ),
+                default=0,
+            )
+            if checkpoint > self._value(connection, "checkpoint"):
+                self._put(connection, "checkpoint", checkpoint)
 
     def fetch_batch(self, limit: int) -> tuple[list[int], list[dict[str, Any]]]:
         """Read one batch without deleting it."""
@@ -84,9 +154,7 @@ class DurableQueue:
             return
         placeholders = ",".join("?" for _ in ids)
         with self._connect() as connection:
-            connection.execute(
-                f"DELETE FROM pending WHERE id IN ({placeholders})", ids
-            )
+            connection.execute(f"DELETE FROM pending WHERE id IN ({placeholders})", ids)
 
     def count(self) -> int:
         """Return current queue depth."""

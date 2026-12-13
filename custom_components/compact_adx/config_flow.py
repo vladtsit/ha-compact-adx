@@ -20,6 +20,7 @@ from homeassistant.helpers.selector import (
 from .api import CompactAdxAuthError, CompactAdxClient, CompactAdxIngestError
 from .const import (
     CONF_ATTRIBUTES,
+    CONF_AVAILABILITY,
     CONF_BATCH_SIZE,
     CONF_CLIENT_ID,
     CONF_CLIENT_SECRET,
@@ -34,8 +35,10 @@ from .const import (
     CONF_MAPPING,
     CONF_MAX_BUFFER_RECORDS,
     CONF_MAX_QUEUE_RECORDS,
+    CONF_RECOVERY,
     CONF_RETRY_INITIAL,
     CONF_RETRY_MAX,
+    CONF_ROLLUPS,
     CONF_SAMPLE_INTERVAL,
     CONF_SITE,
     CONF_TABLE,
@@ -48,12 +51,14 @@ from .const import (
     DEFAULT_MAPPING,
     DEFAULT_MAX_BUFFER_RECORDS,
     DEFAULT_MAX_QUEUE_RECORDS,
+    DEFAULT_RECOVERY,
     DEFAULT_RETRY_INITIAL,
     DEFAULT_RETRY_MAX,
     DEFAULT_SAMPLE_INTERVAL,
     DEFAULT_TABLE,
     DOMAIN,
 )
+from .rollup import DEFAULT_ROLLUPS
 
 USER_SCHEMA = vol.Schema(
     {
@@ -76,17 +81,23 @@ def _options_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
     defaults = defaults or {}
     return vol.Schema(
         {
+            vol.Required(
+                CONF_AVAILABILITY, default=defaults.get(CONF_AVAILABILITY, True)
+            ): bool,
+            vol.Required(
+                CONF_RECOVERY, default=defaults.get(CONF_RECOVERY, DEFAULT_RECOVERY)
+            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
+            vol.Optional(
+                CONF_ROLLUPS,
+                default=defaults.get(CONF_ROLLUPS, ", ".join(DEFAULT_ROLLUPS)),
+            ): str,
             vol.Optional(
                 CONF_SAMPLE_INTERVAL,
-                default=defaults.get(
-                    CONF_SAMPLE_INTERVAL, DEFAULT_SAMPLE_INTERVAL
-                ),
+                default=defaults.get(CONF_SAMPLE_INTERVAL, DEFAULT_SAMPLE_INTERVAL),
             ): vol.All(vol.Coerce(int), vol.Range(min=1, max=86_400)),
             vol.Optional(
                 CONF_FLUSH_INTERVAL,
-                default=defaults.get(
-                    CONF_FLUSH_INTERVAL, DEFAULT_FLUSH_INTERVAL
-                ),
+                default=defaults.get(CONF_FLUSH_INTERVAL, DEFAULT_FLUSH_INTERVAL),
             ): vol.All(vol.Coerce(int), vol.Range(min=1, max=3_600)),
             vol.Optional(
                 CONF_BATCH_SIZE,
@@ -94,9 +105,7 @@ def _options_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
             ): vol.All(vol.Coerce(int), vol.Range(min=1, max=2_000)),
             vol.Optional(
                 CONF_MAX_QUEUE_RECORDS,
-                default=defaults.get(
-                    CONF_MAX_QUEUE_RECORDS, DEFAULT_MAX_QUEUE_RECORDS
-                ),
+                default=defaults.get(CONF_MAX_QUEUE_RECORDS, DEFAULT_MAX_QUEUE_RECORDS),
             ): vol.All(vol.Coerce(int), vol.Range(min=100, max=1_000_000)),
             vol.Optional(
                 CONF_MAX_BUFFER_RECORDS,
@@ -139,9 +148,7 @@ def _options_schema(defaults: Mapping[str, Any] | None = None) -> vol.Schema:
             ): str,
             vol.Optional(
                 CONF_ATTRIBUTES,
-                default=defaults.get(
-                    CONF_ATTRIBUTES, ", ".join(DEFAULT_ATTRIBUTES)
-                ),
+                default=defaults.get(CONF_ATTRIBUTES, ", ".join(DEFAULT_ATTRIBUTES)),
             ): str,
         }
     )
@@ -168,10 +175,7 @@ class CompactAdxConfigFlow(ConfigFlow, domain=DOMAIN):
 
             if not errors:
                 unique_id = hashlib.sha256(
-                    (
-                        f"{client.cluster_uri}|{client.database}|"
-                        f"{client.table}"
-                    ).encode()
+                    (f"{client.cluster_uri}|{client.database}|{client.table}").encode()
                 ).hexdigest()[:24]
                 await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
@@ -275,9 +279,7 @@ class CompactAdxConfigFlow(ConfigFlow, domain=DOMAIN):
         """Create the options flow."""
         return CompactAdxOptionsFlow()
 
-    def _client_from_data(
-        self, data: Mapping[str, Any]
-    ) -> CompactAdxClient:
+    def _client_from_data(self, data: Mapping[str, Any]) -> CompactAdxClient:
         return CompactAdxClient(
             async_get_clientsession(self.hass),
             data[CONF_CLUSTER_URI],

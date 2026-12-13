@@ -61,7 +61,10 @@
           "include_entity_globs": "Include entity globs (comma-separated)",
           "exclude_entity_globs": "Exclude entity globs (comma-separated)",
           "exclude_entities": "Exclude exact entities (comma-separated)",
-          "attributes": "Attributes to retain (comma-separated)"
+          "attributes": "Attributes to retain (comma-separated)",
+          "record_availability": "Record availability transitions for monitored entities",
+          "recovery_minutes": "Recorder replay limit in minutes (0 disables recovery)",
+          "minute_automations": "Automation IDs to summarize per UTC minute (comma-separated)"
         }
       }
     }
@@ -79,6 +82,27 @@
       },
       "last_success": {
         "name": "Last successful ingestion"
+      },
+      "last_event": {
+        "name": "Compact ADX last event"
+      },
+      "oldest": {
+        "name": "Compact ADX oldest queued record"
+      },
+      "dropped": {
+        "name": "Compact ADX skipped events"
+      },
+      "recovered": {
+        "name": "Compact ADX recovered records"
+      },
+      "last_scan": {
+        "name": "Compact ADX last Recorder scan"
+      },
+      "gaps": {
+        "name": "Compact ADX coverage warnings"
+      },
+      "duplicates": {
+        "name": "Compact ADX duplicate records avoided"
       }
     }
   }

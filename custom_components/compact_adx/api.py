@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Any
 
@@ -74,6 +75,57 @@ class CompactAdxClient:
             token,
         )
         self._raise_kusto_response(response, require_ingestion_result=True)
+
+    @staticmethod
+    def event_key(row):
+        return (
+            row["entity_id"],
+            datetime.fromisoformat(row["last_updated"]).astimezone(UTC),
+            row["state"],
+        )
+
+    async def filter_existing(self, records):
+        """Check ambiguous deliveries and replay against the existing ADX table."""
+        if not records:
+            return []
+        if len(records) > 200:
+            result = []
+            for i in range(0, len(records), 200):
+                result.extend(await self.filter_existing(records[i : i + 200]))
+            return result
+        indexed = {self.event_key(r): r for r in records}
+        stamps = [k[1] for k in indexed]
+        start = min(stamps).isoformat()
+        stop = max(stamps).isoformat()
+        entities = json.dumps(sorted({k[0] for k in indexed}))
+        times = json.dumps(sorted({k.isoformat() for k in stamps}))
+        query = (
+            f"let times=print a=dynamic({times}) "
+            "| mv-expand a | project t=todatetime(a); "
+            f"{self._quoted_table()} | where last_updated "
+            f"between (datetime({start}) .. datetime({stop})) "
+            f"| where entity_id in (dynamic({entities})) and last_updated in (times) "
+            "| project entity_id,last_updated,state"
+        )
+        response = await self._post(
+            f"{self.cluster_uri}/v1/rest/query",
+            {"db": self.database, "csl": query},
+            await self._get_token(),
+        )
+        self._raise_kusto_response(response)
+        for table in response.get("Tables", []):
+            if [x["ColumnName"] for x in table.get("Columns", [])] == [
+                "entity_id",
+                "last_updated",
+                "state",
+            ]:
+                for entity, stamp, state in table.get("Rows", []):
+                    indexed.pop(
+                        (entity, datetime.fromisoformat(stamp).astimezone(UTC), state),
+                        None,
+                    )
+                return list(indexed.values())
+        raise CompactAdxIngestError("Missing duplicate check result")
 
     def build_ingest_command(self, records: list[dict[str, Any]]) -> str:
         """Build one multijson management command for a batch."""
@@ -170,9 +222,7 @@ class CompactAdxClient:
                     status = dict(zip(names, row, strict=False))
                     status_code = status.get("StatusCode")
                     if status_code not in (None, "", 0, "0"):
-                        description = (
-                            status.get("StatusDescription") or "Kusto error"
-                        )
+                        description = status.get("StatusDescription") or "Kusto error"
                         raise CompactAdxIngestError(str(description))
                     acknowledged = True
             elif "ExtentId" in names and rows:

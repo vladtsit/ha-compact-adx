@@ -1,6 +1,6 @@
 [project]
 name = "ha-compact-adx"
-version = "0.1.0"
+version = "0.2.0"
 description = "Low-overhead, durable Home Assistant ingestion for Azure Data Explorer"
 requires-python = ">=3.13"
 dependencies = []
