@@ -142,3 +142,43 @@ def test_existing_rows_only_removed_with_positive_match():
     c._post = AsyncMock(return_value={})
     with pytest.raises(CompactAdxIngestError):
         asyncio.run(c.filter_existing([old]))
+
+
+def test_startup_ignored_devices_before_registry_is_ready():
+    s = CompactSampler(SamplerConfig())
+    raw = {
+        "report": {
+            "issue_count": 0,
+            "d": {"3": [0, "alarm", 2], "7": [0, "unavailable", 1]},
+        }
+    }
+    row = s.compact(HEALTH, "0", raw, T)
+    assert row["attributes"]["issues"] == {}
+    assert row["attributes"]["initial"]
+    assert s.compact(HEALTH, "0", raw, T + timedelta(seconds=30), "0", raw) is None
+
+
+def test_archived_journal_tag_not_new_on_startup():
+    s = CompactSampler(SamplerConfig())
+    journal = {
+        "records": {
+            "past": {"archived": True, "level": "alarm"},
+            "current": {"archived": False, "level": "warning"},
+        }
+    }
+    row = s.compact(JOURNAL, "ready", journal, T)
+    assert set(row["attributes"]["active"]) == {"current"}
+    assert "changes" not in row["attributes"]
+
+
+def test_uncertain_mapping_keeps_candidates():
+    s = CompactSampler(SamplerConfig())
+    raw = {
+        "report": {
+            "issue_count": 1,
+            "d": {"3": [0, "alarm", 2], "7": [0, "unavailable", 1]},
+        }
+    }
+    row = s.compact(HEALTH, "1", raw, T)
+    assert row["attributes"]["mapping_incomplete"]
+    assert len(row["attributes"]["candidates"]) == 2

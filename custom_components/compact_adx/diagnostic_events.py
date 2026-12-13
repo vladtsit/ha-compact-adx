@@ -46,13 +46,15 @@ def _mapping(value):
 
 
 def _issues(report, keys):
+    if report.get("issue_count") == 0:
+        return {}
     result = {}
     for code, row in _mapping(report.get("d")).items():
         if not isinstance(row, (list, tuple)) or len(row) < 3:
             continue
         if keys and code not in keys:
             continue
-        if row[2] or row[1] not in ("ok", "power_off", "ignored"):
+        if row[2]:
             result[keys.get(code, code)] = [row[1], row[2]]
     return result
 
@@ -72,7 +74,12 @@ def _health(attrs, keys):
         )
         if k in report
     }
-    data["issues"] = _issues(report, keys)
+    issues = _issues(report, keys)
+    if report.get("issue_count", len(issues)) != len(issues):
+        data["mapping_incomplete"] = True
+        data["candidates"] = issues
+        issues = {}
+    data["issues"] = issues
     if report.get("b"):
         data["low"] = sorted(keys.get(k, k) for k in _mapping(report["b"]))
     return data
@@ -108,16 +115,16 @@ def diagnostic_delta(
     if entity.endswith("_security_journal") and entity.startswith("sensor."):
         current, prior = _journal(attrs), _journal(old)
         if initial:
-            latest = max(
-                (v.get("updated_at", 0) or 0 for v in current.values()), default=0
-            )
+            # An archived tag is a snapshot, not a new warning.
             return {
                 "revision": attrs.get("revision"),
                 "initial": True,
-                "changes": {
+                "active": {
                     k: r
                     for k, r in current.items()
-                    if latest and r.get("updated_at") == latest
+                    if not r.get("archived")
+                    and not r.get("closed_at")
+                    and not r.get("card_removed")
                 },
             }
         if current == prior:

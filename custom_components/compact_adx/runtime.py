@@ -144,10 +144,7 @@ class CompactAdxRuntime:
 
     async def _recover_loop(self):
         await asyncio.sleep(10)
-        try:
-            self.sampler.health_keys = get_health_keys(self.hass)
-        except Exception as exc:
-            _LOGGER.warning("Health code mapping unavailable: %s", type(exc).__name__)
+        self._refresh_keys()
         self.audit(
             "startup",
             previous_cursor=self.cursor,
@@ -243,6 +240,13 @@ class CompactAdxRuntime:
         }
 
     @callback
+    def _refresh_keys(self):
+        try:
+            self.sampler.health_keys = get_health_keys(self.hass)
+        except Exception as exc:
+            _LOGGER.warning("Health code mapping unavailable: %s", type(exc).__name__)
+
+    @callback
     def _state_changed(self, event: Event) -> None:
         if not self._accepting:
             self.dropped += 1
@@ -250,6 +254,12 @@ class CompactAdxRuntime:
         new_state = event.data.get("new_state")
         if not isinstance(new_state, State):
             return
+        if (
+            new_state.entity_id.endswith("_sensor_health")
+            and new_state.attributes.get("report")
+            and not self.sampler.health_keys
+        ):
+            self._refresh_keys()
         previous = event.data.get("old_state")
         previous_state = previous if isinstance(previous, State) else None
         record = self.sampler.compact(

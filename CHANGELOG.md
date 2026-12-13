@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Resolve monitored health keys on the first report. Exclude ignored rows from
+  zero-issue reports and flag ambiguous mappings.
+- Separate current journal entries from archived startup snapshots.
+- Iterate Home Assistant device registry entries with the current API.
+
 ## 0.2.0
 
 - Preserve availability transitions and compact health and journal changes.

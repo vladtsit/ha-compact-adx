@@ -27,14 +27,15 @@ LABELS = frozenset(
 
 def refresh_scope(hass, sampler):
     """Use registry labels. Do not query the registry on every state event."""
+    from collections.abc import Mapping
+
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
 
-    devices = {
-        d.id
-        for d in dr.async_get(hass).devices.values()
-        if d.labels and LABELS.intersection(d.labels)
-    }
+    entries = dr.async_get(hass).devices
+    if isinstance(entries, Mapping):
+        entries = entries.values()
+    devices = {d.id for d in entries if d.labels and LABELS.intersection(d.labels)}
     entities = er.async_get(hass).entities
     sampler.own = {
         e.entity_id for e in entities.values() if e.platform == "compact_adx"
