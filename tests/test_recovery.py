@@ -182,3 +182,137 @@ def test_uncertain_mapping_keeps_candidates():
     row = s.compact(HEALTH, "1", raw, T)
     assert row["attributes"]["mapping_incomplete"]
     assert len(row["attributes"]["candidates"]) == 2
+
+
+def test_reloaded_key_with_unchanged_count_and_clear():
+    s = CompactSampler(SamplerConfig())
+    old = {"report": {"d": {"1": [0, "stale", 1]}, "issue_count": 1}}
+    keys = {"1": "sensor.room_a"}
+    s.health_keys = {"1": "sensor.room_b"}
+    attrs = s.compact(HEALTH, "1", old, T, "1", old, previous_keys=keys)["attributes"]
+    assert attrs["issues"] == {"sensor.room_b": ["stale", 1]}
+    assert attrs["cleared"] == ["sensor.room_a"]
+    clear = {"report": {"d": {}, "issue_count": 0}}
+    assert s.compact(HEALTH, "0", clear, T, "1", old)["attributes"]["cleared"] == [
+        "sensor.room_b"
+    ]
+
+
+def test_new_code_without_mapping_not_lost_or_announced():
+    s = CompactSampler(SamplerConfig())
+    s.health_keys = {"1": "sensor.a"}
+    old = {"report": {"d": {"1": [0, "stale", 1]}, "issue_count": 1}}
+    new = {"report": {"d": {"2": [0, "alarm", 2]}, "issue_count": 1}}
+    attrs = s.compact(HEALTH, "1", new, T, "1", old)["attributes"]
+    assert attrs["mapping_incomplete"] and attrs["issues"] == {}
+    assert attrs["candidates"] == {"2": ["alarm", 2]}
+    assert not attrs.get("cleared")
+    clear = {"report": {"issue_count": 0}}
+    attrs = s.compact(HEALTH, "0", clear, T, "1", new)["attributes"]
+    assert attrs["cleared_candidates"] == ["2"]
+    assert not s.compact(HEALTH, "unavailable", {}, T, "1", old)["attributes"].get(
+        "cleared"
+    )
+
+
+@pytest.mark.parametrize(
+    "entity", ["sensor.home_catalog_health", "sensor.home_catalog_issues"]
+)
+def test_catalog_composition_same_count(entity):
+    s = CompactSampler(SamplerConfig())
+    a = {"issues": ["missing/4", "missing/1"]}
+    b = {"issues": ["missing/1", "invalid/sensor.test"], "notes": "private"}
+    first = s.compact(entity, "2", a, T)["attributes"]
+    assert first == {"issues": ["missing/1", "missing/4"], "initial": True}
+    assert not s.compact(entity, "2", {"issues": a["issues"][::-1]}, T, "2", a)
+    row = s.compact(entity, "2", b, T, "2", a)
+    assert row["attributes"] == {
+        "issues": sorted(b["issues"]),
+        "cleared": ["missing/4"],
+    }
+    assert not s.compact(entity, "2", b, T, "2", b)
+    bad = s.compact(entity, "2", {"issues": ["private message"]}, T, "2", b)
+    assert bad["attributes"] == {"composition_incomplete": True}
+    assert s.compact(entity, "0", {"issues": []}, T, "2", b)["attributes"][
+        "cleared"
+    ] == sorted(b["issues"])
+
+
+def test_labeled_channel_and_initial_baseline():
+    from custom_components.compact_adx.recovery import LABELS, mark_restorations
+
+    assert "compact_adx_watch" in LABELS
+    s = CompactSampler(SamplerConfig())
+    e = "sensor.voltage"
+    assert not s.compact(e, "unavailable", {}, T, "230")
+    s.watch.add(e)
+    assert s.compact(e, "unavailable", {}, T, "230")["attributes"] == {
+        "availability": "missing"
+    }
+    for history, restored in (
+        ([], False),
+        ([sample(-1, "230")], False),
+        ([sample(-2, "unknown"), sample(-1, "230")], False),
+        ([sample(-1, "unknown"), sample(0, "230")], True),
+        ([sample(1, "unavailable")], False),
+        ([sample(-1, "unavailable"), sample(1, "230")], True),
+    ):
+        row = s.compact(e, "230", {}, T)
+        mark_restorations([row], {e: history})
+        assert row["attributes"]["initial"]
+        assert (row["attributes"].get("availability") == "restored") == restored
+
+
+def test_stale_registry_cannot_confirm_matching_count():
+    s = CompactSampler(SamplerConfig())
+    s.health_keys = {"1": "sensor.room"}
+    raw = {
+        "report": {
+            "monitored_count": 2,
+            "issue_count": 1,
+            "d": {"1": [0, "stale", 1], "3": [0, "stale", 1]},
+        }
+    }
+    attrs = s.compact(HEALTH, "1", raw, T)["attributes"]
+    assert attrs["mapping_incomplete"] and not attrs["issues"]
+    assert set(attrs["candidates"]) == {"sensor.room", "3"}
+
+
+def test_initial_recorder_lookup_and_failure(monkeypatch):
+    import sys
+    from unittest.mock import Mock
+
+    from custom_components.compact_adx.recovery import annotate_initial
+
+    e = "sensor.test"
+    history = Mock(return_value={e: [sample(-1, "unknown")]})
+    recorder = SimpleNamespace(
+        async_block_till_done=AsyncMock(),
+        async_add_executor_job=AsyncMock(side_effect=lambda fn, *args: fn(*args)),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "homeassistant.components.recorder",
+        SimpleNamespace(get_instance=lambda hass: recorder),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "homeassistant.components.recorder.history",
+        SimpleNamespace(get_significant_states=history),
+    )
+    rt = SimpleNamespace(hass=object(), gaps=0, audit=Mock())
+    s = CompactSampler(SamplerConfig())
+    s.watch.add(e)
+    snapshot = s.compact(e, "10", {}, T)
+    unchanged = s.compact(e, "11", {}, T + timedelta(seconds=61), "10")
+    asyncio.run(annotate_initial(rt, [snapshot, unchanged]))
+    assert snapshot["attributes"] == {"initial": True, "availability": "restored"}
+    assert unchanged["attributes"] == {}
+    assert history.call_args.args[1:] == (T - timedelta(seconds=1), T)
+    assert history.call_args.kwargs["entity_ids"] == [e]
+    history.side_effect = RuntimeError("unavailable")
+    row = s.compact(e, "20", {}, T)
+    asyncio.run(annotate_initial(rt, [row]))
+    assert row["attributes"] == {"initial": True}
+    assert rt.gaps == 1
+    rt.audit.assert_called_once_with("baseline_failed", error="RuntimeError")

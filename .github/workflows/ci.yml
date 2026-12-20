@@ -30,17 +30,17 @@ jobs:
           category: integration
       - uses: home-assistant/actions/hassfest@master
 
-  publish-0-2-1:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Compact ADX v0.2.1'
+  publish-0-2-2:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Compact ADX v0.2.2'
     needs: [test, hacs]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Publish Compact ADX v0.2.1
+      - name: Publish Compact ADX v0.2.2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.2.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Compact ADX v0.2.1" \
-            --notes "Correct startup diagnostics, ignore archived journal tags on startup and support the updated device registry API. Restart Home Assistant after upgrading."
+          gh release create v0.2.2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Compact ADX v0.2.2" \
+            --notes "Refresh health mappings on reports, track catalog issue changes, add compact_adx_watch and confirm initial restorations against Recorder. Restart Home Assistant after upgrading."

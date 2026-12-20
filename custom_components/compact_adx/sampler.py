@@ -64,6 +64,7 @@ class CompactSampler:
         previous_attributes: Mapping[str, Any] | None = None,
         *,
         replay: bool = False,
+        previous_keys: dict[str, str] | None = None,
     ) -> dict[str, Any] | None:
         """Return one compact row or None when the event is filtered."""
         if not self._entity_matches(entity_id):
@@ -95,7 +96,12 @@ class CompactSampler:
         if missing and not edge:
             return None
         delta = diagnostic_delta(
-            entity_id, attributes, previous_attributes or {}, initial, self.health_keys
+            entity_id,
+            attributes,
+            previous_attributes or {},
+            initial,
+            self.health_keys,
+            previous_keys,
         )
         force = (
             edge

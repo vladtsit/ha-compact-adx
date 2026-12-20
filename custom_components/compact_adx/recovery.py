@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from .diagnostic_events import is_important
+from .diagnostic_events import MISSING, is_important
 from .sampler import CompactSampler
 
 LABELS = frozenset(
     {
+        "compact_adx_watch",
         "power_always",
         "power_main",
         "power_local",
@@ -163,3 +164,60 @@ async def recover(runtime):
                 count += len(rows)
         start = end
     return count
+
+
+def mark_restorations(rows, history):
+    """Keep initial snapshot semantics, add only Recorder-confirmed transitions."""
+    for row in rows:
+        at = datetime.fromisoformat(row["last_updated"])
+        for event in reversed(history.get(row["entity_id"], ())):
+            if event.last_updated >= at:
+                continue
+            if event.state in MISSING:
+                row["attributes"]["availability"] = "restored"
+            break
+
+
+def _initial_history(hass, rows):
+    from homeassistant.components.recorder.history import get_significant_states
+
+    times = [datetime.fromisoformat(row["last_updated"]) for row in rows]
+    history = get_significant_states(
+        hass,
+        min(times) - timedelta(seconds=1),
+        max(times),
+        entity_ids=sorted({row["entity_id"] for row in rows}),
+        include_start_time_state=True,
+        significant_changes_only=False,
+        minimal_response=False,
+        no_attributes=False,
+    )
+    mark_restorations(rows, history)
+
+
+async def annotate_initial(runtime, records):
+    """Enrich valid first readings off the event loop, before their first send."""
+    from homeassistant.components.recorder import get_instance
+
+    groups = {}
+    for row in records:
+        attrs = row["attributes"]
+        if (
+            attrs.get("initial")
+            and not attrs.get("replayed")
+            and row["state"] not in MISSING
+            and "availability" not in attrs
+        ):
+            # Bound even a backlog spanning several restarts to one minute/query.
+            groups.setdefault(row["last_updated"][:16], []).append(row)
+    if not groups:
+        return
+    try:
+        rec = get_instance(runtime.hass)
+        await rec.async_block_till_done()
+        for rows in groups.values():
+            await rec.async_add_executor_job(_initial_history, runtime.hass, rows)
+    except Exception as exc:
+        # A Recorder outage should not prevent delivery of the original readings.
+        runtime.gaps += 1
+        runtime.audit("baseline_failed", error=type(exc).__name__)

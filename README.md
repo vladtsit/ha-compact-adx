@@ -107,15 +107,26 @@ queue is not redirected to a different destination.
 Compact ADX records actual state transitions for binary sensors, alarm panels,
 timers and control helpers. It also tracks entities and devices carrying
 `power_*`, `monitor_*` or `security_*` labels listed in [recovery.py](custom_components/compact_adx/recovery.py).
+Add the HA label `compact_adx_watch` directly to an entity or its device to
+include additional channels without assigning alarm or power policies.
 The "Record availability" option records changes to `unknown` or `unavailable`
 and the first valid measurement after them. An initial observation is marked
-with `attributes.initial`. Treat availability separately from an alarm.
+with `attributes.initial`. With Recorder recovery enabled a valid initial row
+also gets `availability: restored` if its preceding Recorder state was missing.
+The timestamp marks the observation. The actual return during downtime is unknown.
+A failed baseline query emits `baseline_failed` and leaves the snapshot intact.
 
 For compatible `*_sensor_health` sensors the exporter stores issue IDs, severity,
 reason and cleared IDs. The optional template named after the sensor object ID
 can provide a JSON `registry()` mapping report codes to monitored entity keys.
+The mapping refreshes on each report. When the count disagrees, inspect
+`mapping_incomplete` and `candidates` before attributing an incident.
 A security journal emits changed tags and status fields without message text.
-`*_catalog_health` emits count transitions. Use `last_updated` as event time.
+`*_catalog_health` emits count transitions. For composition, supply an `issues` list
+attribute on that sensor or a companion `sensor.*_catalog_issues` sensor.
+Use stable lowercase codes such as `missing_device/12` or `invalid_role/sensor.a`.
+Changes emit the sorted current list and cleared IDs even at a constant count.
+Ordering alone is ignored. Use `last_updated` as event time.
 
 The SQLite checkpoint advances in the same transaction as the queue insert.
 At startup the integration listens to new events and replays important changes

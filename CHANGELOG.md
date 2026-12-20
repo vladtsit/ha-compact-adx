@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2
+
+- Refresh monitored keys on health reports, including same-size replacements.
+  Preserve uncertain reason codes separately from confirmed issues.
+- Record catalog issue IDs and clears when the set changes at a constant count.
+- Add the optional `compact_adx_watch` label for additional availability channels.
+- Verify initial restorations using Recorder before sending valid startup rows.
+  A failed lookup retains the snapshot and adds an audit warning.
+
 ## 0.2.1
 
 - Resolve monitored health keys on the first report. Exclude ignored rows from

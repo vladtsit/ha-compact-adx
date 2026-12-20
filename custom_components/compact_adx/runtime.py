@@ -22,7 +22,7 @@ from homeassistant.helpers.start import async_at_started
 from .api import CompactAdxAuthError, CompactAdxClient
 from .const import DOMAIN
 from .queue import DurableQueue, QueueFullError
-from .recovery import get_health_keys, recover, refresh_scope
+from .recovery import annotate_initial, get_health_keys, recover, refresh_scope
 from .sampler import CompactSampler
 
 _LOGGER = logging.getLogger(__name__)
@@ -150,6 +150,7 @@ class CompactAdxRuntime:
             previous_cursor=self.cursor,
             listener_started=self.started_at.isoformat(),
             health_keys=len(self.sampler.health_keys),
+            version="0.2.2",
         )
         while not self._stopping:
             try:
@@ -242,7 +243,10 @@ class CompactAdxRuntime:
     @callback
     def _refresh_keys(self):
         try:
-            self.sampler.health_keys = get_health_keys(self.hass)
+            keys = get_health_keys(self.hass)
+            if keys != self.sampler.health_keys:
+                self.sampler.health_keys = keys
+                refresh_scope(self.hass, self.sampler)
         except Exception as exc:
             _LOGGER.warning("Health code mapping unavailable: %s", type(exc).__name__)
 
@@ -254,10 +258,12 @@ class CompactAdxRuntime:
         new_state = event.data.get("new_state")
         if not isinstance(new_state, State):
             return
+        previous_keys = self.sampler.health_keys
+        # A template reload can replace a device without changing the count.
         if (
-            new_state.entity_id.endswith("_sensor_health")
+            new_state.entity_id.startswith("sensor.")
+            and new_state.entity_id.endswith("_sensor_health")
             and new_state.attributes.get("report")
-            and not self.sampler.health_keys
         ):
             self._refresh_keys()
         previous = event.data.get("old_state")
@@ -269,6 +275,7 @@ class CompactAdxRuntime:
             new_state.last_updated,
             previous_state.state if previous_state else None,
             previous_state.attributes if previous_state else None,
+            previous_keys=previous_keys,
         )
         if record is None:
             return
@@ -349,6 +356,8 @@ class CompactAdxRuntime:
                 count = len(records)
                 if retry or any(r["attributes"].get("replayed") for r in records):
                     records = await self.client.filter_existing(records)
+                if self.sampler.config.availability and self.recovery_minutes:
+                    await annotate_initial(self, records)
                 await self.client.ingest(records)
                 await self.hass.async_add_executor_job(self.queue.commit_batch, ids)
                 self.duplicates += count - len(records)

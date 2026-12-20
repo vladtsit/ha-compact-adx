@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -20,7 +21,7 @@ IMPORTANT = (
 
 def is_diagnostic(entity):
     return entity.startswith("sensor.") and entity.endswith(
-        ("_sensor_health", "_catalog_health", "_security_journal")
+        ("_sensor_health", "_catalog_health", "_catalog_issues", "_security_journal")
     )
 
 
@@ -45,14 +46,14 @@ def _mapping(value):
     return value if isinstance(value, Mapping) else {}
 
 
-def _issues(report, keys):
+def _issues(report, keys, *, include_unknown=False):
     if report.get("issue_count") == 0:
         return {}
     result = {}
     for code, row in _mapping(report.get("d")).items():
         if not isinstance(row, (list, tuple)) or len(row) < 3:
             continue
-        if keys and code not in keys:
+        if keys and code not in keys and not include_unknown:
             continue
         if row[2]:
             result[keys.get(code, code)] = [row[1], row[2]]
@@ -75,14 +76,29 @@ def _health(attrs, keys):
         if k in report
     }
     issues = _issues(report, keys)
-    if report.get("issue_count", len(issues)) != len(issues):
+    uncertain = report.get("issue_count", len(issues)) != len(issues)
+    if uncertain or (issues and report.get("monitored_count", len(keys)) != len(keys)):
         data["mapping_incomplete"] = True
-        data["candidates"] = issues
+        data["candidates"] = _issues(report, keys, include_unknown=True)
         issues = {}
     data["issues"] = issues
     if report.get("b"):
         data["low"] = sorted(keys.get(k, k) for k in _mapping(report["b"]))
     return data
+
+
+def _catalog(attrs):
+    """Only accept compact reason codes, never free-form messages."""
+    codes = attrs.get("issues")
+    if not isinstance(codes, (list, tuple)):
+        return None
+    if not all(
+        isinstance(code, str)
+        and re.fullmatch(r"[a-z0-9_]+(?:/[a-z0-9_.-]+){0,2}", code)
+        for code in codes
+    ):
+        return {"composition_incomplete": True}
+    return {"issues": sorted(set(codes))}
 
 
 def _journal(attrs):
@@ -100,18 +116,35 @@ def diagnostic_delta(
     old: Mapping[str, Any],
     initial: bool,
     keys: dict[str, str],
+    previous_keys: dict[str, str] | None = None,
 ):
     """Return a meaningful delta or None. 'ready' alone is not a journal event."""
-    if entity.endswith("_sensor_health") and entity.startswith("sensor."):
-        current = _health(attrs, keys)
-        prior = _health(old, keys)
+    if entity.startswith("sensor.") and entity.endswith(
+        ("_catalog_health", "_catalog_issues")
+    ):
+        current, prior = _catalog(attrs), _catalog(old)
+        if current is None:
+            if prior is not None:
+                return {"composition_incomplete": True}
+            return None
         if not initial and current == prior:
             return None
-        return dict(
-            current,
-            reason=attrs.get("reason"),
-            cleared=sorted(prior["issues"].keys() - current["issues"].keys()),
-        )
+        if not initial and prior and "issues" in prior and "issues" in current:
+            current["cleared"] = sorted(set(prior["issues"]) - set(current["issues"]))
+        return current
+    if entity.endswith("_sensor_health") and entity.startswith("sensor."):
+        current = _health(attrs, keys)
+        prior = _health(old, keys if previous_keys is None else previous_keys)
+        if not initial and current == prior:
+            return None
+        current["reason"] = attrs.get("reason")
+        # A missing report or uncertain mapping cannot prove a recovery.
+        if current.get("mapping_incomplete") or not _mapping(attrs.get("report")):
+            return current
+        current["cleared"] = sorted(prior["issues"].keys() - current["issues"].keys())
+        if prior.get("candidates") and not current["issues"]:
+            current["cleared_candidates"] = sorted(prior["candidates"])
+        return current
     if entity.endswith("_security_journal") and entity.startswith("sensor."):
         current, prior = _journal(attrs), _journal(old)
         if initial:
